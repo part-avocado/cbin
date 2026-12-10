@@ -16,3 +16,23 @@ inactive = datetime.timedelta(days=548)
 notice = datetime.timedelta(days=7)
 revive_m, revive_p = 10, 4
 reminders = (3,1)
+
+# helpers
+
+# finds the channel manager via slack api
+def cman(channel):
+    global _grid_mgr
+    if _grid_mgr is None():
+        _grid_mgr = {}
+        try:
+            cursor = None
+            while True:
+                res = admin.api_call("admin.roles.listAssignments", params={"role_ids": "Rl0A", "limit": 200, "cursor": cursor})
+                for a in res["role_assigments"]:
+                    _grid_mgr.setdefault(a["entity_id"], []).append(a["user_id"])
+                    cursor = res.get("response_metadata", {}).get("next_cursor")
+                if not cursor:
+                    break
+        except Exception:
+            pass
+    return _grid_mgr
