@@ -10,6 +10,9 @@ This is a Slackbot that:
 
 import datetime
 import os
+from pyairtable import Api
+from slack_sdk import WebClient
+
 
 # rules
 inactive = datetime.timedelta(days=548)
@@ -20,6 +23,7 @@ reminders = (3,1)
 # helpers
 
 # finds the channel manager via slack api
+_grid_mgr = None
 def cman(channel):
     global _grid_mgr
     if _grid_mgr is None():
@@ -36,3 +40,19 @@ def cman(channel):
         except Exception:
             pass
     return _grid_mgr
+
+
+# airtable integration
+
+# saves records
+def save(record, channel, fields):
+    if record:
+        channels_table.update()
+    else:
+        channels_table.record()
+
+
+# main executables
+def main():
+    channels_table = airtable.table(os.environ["AIRTABLE_BASE_ID"])
+    print("Hi")
