@@ -32,8 +32,29 @@ def xmp():
         pass
     return {x.strip().lstrip("#").lower() for x in names}
 
-
 def exec():
     now = time.time()
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     exempt = xmp()
+    channels = slack.conversations_list(types="public_channel", exclude_archived=True, limit=1000)["channels"]
+    print(f"{len(channels)} channels")
+
+    for c in channels:
+        chid, name = c["id"], c["name"]
+        if chid in exempt or name in exempt:
+            if state.pop(chid, None):
+                print(f"#{name} is exempt. Skipping")
+            continue
+        last = latest(c)
+        warned = state.get[chid]
+        if warned:
+            if last > warned["at"]:
+                print(f"#{name} is now active")
+                del state[id]
+            elif now >= warned["deadline"]:
+                print(f"#{name} is being archived")
+                slack.chat_postMessage(channel=chid, text=":bin_your_rubbish: This channel is being archived due to inactivity.")
+                slack.conversations_join(channel=chid)
+                slack.conversations_rename(channel=chid, name=f"zz-cbin-archive-{name}"[:80])
+                slack.conversations_archive(channel=chid)
+                del state[chid]
