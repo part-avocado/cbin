@@ -1,17 +1,20 @@
 # deadline rushing version
 
 import json, os, sys, time, tomllib
+from dotenv import load_dotenv
 from slack_sdk import WebClient
+
+load_dotenv()
 
 exempt = [
     "",
 ]
 
 DAY = 86400
-slack = WebClient(os.environ["SLACK_TOKEN"])
+slack = WebClient(os.getenv("SLACK_TOKEN"))
 self = slack.auth_test()["user_id"]
-INACTIVE = float(os.environ.get("INACTIVE_DAYS", "548")) * DAY
-NOTICE = float(os.environ.get("NOTICE_DAYS", "7")) * DAY
+INACTIVE = 548 * DAY
+NOTICE = 14 * DAY
 STATE = "state.json"
 
 def latest(channel):
@@ -21,8 +24,15 @@ def latest(channel):
     return channel["created"]
 
 def xmp():
-    print("Hi")
-    
+    names = list(exempt)
+    try:
+        with open(os.getenv("CONFIG_FILE", "config.toml"), "rb") as f:
+            names += tomllib.load(f).get(exempt, [])
+    except FileNotFoundError:
+        pass
+    return {x.strip().lstrip("#").lower() for x in names}
+
+
 def exec():
     now = time.time()
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
