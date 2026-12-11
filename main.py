@@ -4,14 +4,17 @@ This is a Slackbot that:
 - pings & DMs the CMan of the channel with:
     - they will be given an appeal form and exclusion form, such that they can appeal the decision, or permanently exclude the channel from archival
     - the channel will be archived in 7 days after the initial warning
-        - reminders should be sent out 3 days before, and 1 day before deletion.
+        - reminders are sent out 3 days before, and 1 day before archival.
 
+- on archival, it will be renamed to "zz-archived-<ORIG_CHANNEL_NAME>"
 """
 
 import datetime
 import os
 from pyairtable import Api
 from slack_sdk import WebClient
+from slack_sdk.http_retry.builtin_handlers import ConnectionErrorRetryHandler, RateLimitErrorRetryHandler
+channels_table = Api.table(os.environ["AIRTABLE_BASE_ID"])
 
 
 # rules
@@ -21,6 +24,7 @@ revive_m, revive_p = 10, 4
 reminders = (3,1)
 
 # helpers
+api = Api(os.environ["AIRTABLE_API_KEY"])
 
 # finds the channel manager via slack api
 _grid_mgr = None
@@ -39,7 +43,15 @@ def cman(channel):
                     break
         except Exception:
             pass
-    return _grid_mgr
+    return _grid_mgr.get(channel["id"]) or ([channel["creator"]] if channel.get("creator") else [])
+
+def speak(channel, text):
+    for target, msg in [(channel["id"], text)] + [(u, f"Regarding <#{channel['id']}>:\n{text}") for u in managers(channel)]:
+        try:
+            bot.chat_postMessage(channel = target, text = msg, unfurl_links = False)
+        except Exception as e:
+            print(f"unable to message {target} - {e}")
+
 
 
 # airtable integration
@@ -47,12 +59,10 @@ def cman(channel):
 # saves records
 def save(record, channel, fields):
     if record:
-        channels_table.update()
+        channels_table.update(record["id"], fields, typeCast=True)
     else:
-        channels_table.record()
-
+        channels_table.create({"Channel ID": channel["id"], "Name": channel["name"], **fields}, typeCast=True)
 
 # main executables
 def main():
-    channels_table = airtable.table(os.environ["AIRTABLE_BASE_ID"])
     print("Hi")
