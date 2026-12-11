@@ -17,6 +17,41 @@ INACTIVE = 548 * DAY
 NOTICE = 14 * DAY
 STATE = "state.json"
 
+# code copied from earlier commit
+# _mgr = None
+# def cman(channel):
+#     global _mgr
+#     if _mgr is None():
+#         _mgr = {}
+#         try:
+#             cursor = None
+#             while True:
+#                 res = admin.api_call("admin.roles.listAssignments", params={"role_ids": "Rl0A", "limit": 200, "cursor": cursor})
+#                 for a in res["role_assigments"]:
+#                     _mgr.setdefault(a["entity_id"], []).append(a["user_id"])
+#                     cursor = res.get("response_metadata", {}).get("next_cursor")
+#                 if not cursor:
+#                     break
+#         except Exception:
+#             pass
+#     return _mgr.get(channel["id"]) or ([channel["creator"]] if channel.get("creator") else [])
+
+def _load_mgrs():
+    mgrs = {}
+    cursor = None
+    while True:
+        res = admin.api_call(
+            "admin.roles.listAssignments", 
+            params={"role_ids": "Rl0A",
+                    "limit": 20,
+                    "cursor": cursor})
+        for a in res.get("role_assignments", []):
+            mgrs.setdefault(a['entity_id'], []).append(a['user_id'])
+        cursor = res.get("response_metadata", {}).get("next_cursor")
+        if not cursor:
+            break
+    return mgrs
+
 def latest(channel):
     for m in slack.conversations_history(channel=channel["id"], limit=50)["messages"]:
         if m.get("user") != self and m.get("subtype") in (None, "bot_message", "file_share", "thread_broadcast"):
@@ -58,3 +93,5 @@ def exec():
                 slack.conversations_rename(channel=chid, name=f"zz-cbin-archive-{name}"[:80])
                 slack.conversations_archive(channel=chid)
                 del state[chid]
+        elif now - last > INACTIVE:
+            print(f"#{name} is being warned for inactivity")
